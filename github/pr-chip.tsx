@@ -1,6 +1,7 @@
 // The pull request's chip: `#123` and one mark for its checks (failing, running, passing), opening the Pull request
-// pane. In a session's header (`SessionParts`, slot `header`, where another app places the session) and under a
-// session's composer (`ComposerParts`, slot `below`: the coding app's own session screen draws no header items).
+// pane. In a session's header (`SessionParts`, slot `header`, where another app places the session) and in a
+// session's composer footer (`ComposerParts`, slot `footer`, beside the model and the figures: the coding app's own
+// session screen draws no header items).
 // Read with the summary alone (no reviews or threads), at its mount and each end of the agent's turn; nothing when the
 // branch has no pull request or it can't be read (the pane says why).
 
@@ -21,7 +22,7 @@ export function HeaderChip({ session }: SessionPartProps) {
 	return <PullRequestChip conversation={undefined} session={session} />;
 }
 
-/** The chip under a session's composer: its conversation's pull request; nothing outside a session. */
+/** The chip in a session's composer footer: its conversation's pull request; nothing outside a session. */
 export function ComposerChip({ where }: ComposerButtonProps) {
 	if (where.session === undefined) return null;
 	return <PullRequestChip conversation={where.conversation} session={where.session} />;
@@ -120,7 +121,7 @@ function MarkIcon({ mark }: { readonly mark: ChecksMark }) {
 				? [HistoryIcon, styles.running]
 				: [CheckIcon, styles.pass];
 	return (
-		<span aria-hidden="true" className={className}>
+		<span aria-hidden="true" className={`${styles.icon} ${className}`}>
 			<Icon />
 		</span>
 	);

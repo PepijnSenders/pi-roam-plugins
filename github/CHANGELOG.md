@@ -1,3 +1,8 @@
+## [0.2.3]
+
+- The chip stands in the composer's footer, beside the model and the figures, in their size and colour. Before, it
+  had a row of its own under the composer.
+
 ## [0.2.2]
 
 - The Pull request pane is quieter: a state pill and the branches on one line with Refresh, the title in the text's

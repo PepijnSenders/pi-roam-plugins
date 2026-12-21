@@ -1,5 +1,5 @@
 // The GitHub plugin's web facet: the Pull request pane as a side entry of a session view (with its watch control), its
-// chip in a session's header and under a session's composer, the GitHub tools' Settings part and make form, and the
+// chip in a session's header and in a session's composer footer, the GitHub tools' Settings part and make form, and the
 // plugin's texts.
 
 import { defineFacet, Translations } from "@earendil-works/p4/v1";
@@ -27,7 +27,7 @@ export default defineFacet((_host, self) => {
 		}),
 		{ slot: "header", part: githubPlugin.id("chip"), component: HeaderChip },
 	]);
-	composerPart(self, { slot: "below", part: githubPlugin.id("composer-chip"), component: ComposerChip });
+	composerPart(self, { slot: "footer", part: githubPlugin.id("composer-chip"), component: ComposerChip });
 	switchesPage(self, GithubToolsKind, {
 		makeRow: CheckRow,
 		title: messages.message("toolsTitle"),

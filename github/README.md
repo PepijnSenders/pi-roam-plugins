@@ -12,7 +12,7 @@ A coding session's pull request: its checks, reviews and open review threads, re
 - **Watch / Stop watching** in the pane, for an open pull request: the agent in the pane's conversation gets a message
   when it changes (below). The pane says when it is watched, when its reads keep failing, and when it stopped waking
   the agent for comments.
-- **Chip** `#123` with one mark for the checks (failing, running, passing). It opens the pane. It shows under a
+- **Chip** `#123` with one mark for the checks (failing, running, passing). It opens the pane. It shows in the footer of a
   session's composer, and in a session's header where another app places the session (the coding app's own session
   screen draws no header items).
 

@@ -248,14 +248,25 @@
 	overflow-wrap: anywhere;
 }
 
+/* The chip: as quiet as the figures it stands beside, lit under the pointer. */
 .chip {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	border: none;
+	border-radius: var(--semantic-dimension-radius-small);
 	background: none;
 	padding: 0 var(--semantic-dimension-space-padding-x-small);
-	color: var(--semantic-color-text-primary);
-	font: inherit;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: nowrap;
+}
+
+button.chip {
 	cursor: pointer;
+}
+
+button.chip:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
 }
