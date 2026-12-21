@@ -31,7 +31,7 @@ Result: `/home/pi/dev/p4-release/pi-roam` (the command) and
 ## 2. Make a plugin
 
 ```sh
-dev/vm-run.sh '/home/pi/dev/p4-release/pi-roam plugin new /home/pi/dev/atlas-pi-plugins/<folder> --name atlas.<name> --title "<Title>" --description "<one sentence>" --p4 /home/pi/dev/p4-release --pi atlasdev'
+dev/vm-run.sh '/home/pi/dev/p4-release/pi-roam plugin new /home/pi/dev/pi-roam-plugins/<folder> --name atlas.<name> --title "<Title>" --description "<one sentence>" --p4 /home/pi/dev/p4-release --pi atlasdev'
 dev/vm-pull.sh <folder>
 ```
 
@@ -48,7 +48,7 @@ dev/vm-pull.sh <folder>                                        # keep Biome's fo
 ```sh
 PI='node --conditions=source --disable-warning=ExperimentalWarning /home/pi/pi-src/apps/p4/src/bin.ts --pi atlasdev'
 dev/vm-run.sh "$PI start"                                              # background; prints its port
-dev/vm-run.sh "$PI plugin install /home/pi/dev/atlas-pi-plugins/<folder> --yes"
+dev/vm-run.sh "$PI plugin install /home/pi/dev/pi-roam-plugins/<folder> --yes"
 dev/vm-run.sh "$PI stop"                                               # always, when done
 ```
 

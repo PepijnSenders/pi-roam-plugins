@@ -1,4 +1,4 @@
-# atlas-pi-plugins
+# Pi Roam plugins
 
 Plugins for [Pi Roam](https://github.com/earendil-works/pi) (`apps/p4`), written for our own self-hosted setup and
 shared as they are. Not affiliated with Earendil.
@@ -14,11 +14,14 @@ Expect breaking changes while Pi Roam's plugin API moves.
 
 ## Install
 
-Copy a plugin's folder to a place outside Pi Roam's plugin roots, then:
+From this repository, pinned to a release tag (Pi Roam fetches it with git):
 
 ```sh
-pi-roam plugin install /path/to/github --yes
+pi-roam plugin install git:github.com/PepijnSenders/pi-roam-plugins@v0.2.0 --yes
 ```
+
+Without `@v0.2.0` the Pi follows the default branch. The repository holds all plugins listed above; switch the ones
+you do not want off on the Plugins page.
 
 `atlas.github` needs `gh` installed and signed in (`gh auth login`) on every machine a session works on.
 

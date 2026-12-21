@@ -5,7 +5,7 @@
 # Settings come from dev/local.env (not committed), see dev/README.md:
 #   PI_DEV_SSH   how to reach the machine, e.g. "ssh dev@devbox"
 #   PI_DEV_AS    optional prefix that runs a command as the development user there, e.g. "sudo -u pi -H"
-#   PI_DEV_DIR   the remote copy of this repository, e.g. /home/pi/dev/atlas-pi-plugins
+#   PI_DEV_DIR   the remote copy of this repository, e.g. /home/pi/dev/pi-roam-plugins
 #   PI_DEV_PATH  PATH for the command; Node 26 must be on it
 # Files the command creates remotely (node_modules, lock files) stay there; dev/vm-pull.sh <path> copies one back.
 set -euo pipefail
