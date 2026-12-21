@@ -8,6 +8,9 @@
 //   agent answers. That case waits for the loop's first read, one tick (a minute) after the watch.
 // (A test harness's worker serves no `SessionControl`: the server routes a session's control to a real worker, so the
 // wake is tested on one.)
+// And the find of a session by its pull request: a person's read (the pane's call) is remembered, refreshed and
+// forgotten when the branch has no pull request any more, and `PullRequestFinder` answers it only to a person who may
+// read the session, checked at each find.
 
 import assert from "node:assert/strict";
 import { chmod, cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
@@ -20,6 +23,8 @@ import {
 	BACKGROUND_CONTEXT as context,
 	idOf,
 	type P4Principal,
+	type Role,
+	type SessionId,
 	sessionOf,
 	ThingsList,
 	until,
@@ -34,17 +39,20 @@ import {
 	ids,
 	owner as machineOwner,
 	type PagePerson,
+	person,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
 	type TestServer,
 	testHarness,
 	testModelProvider,
 	testServer,
+	thingsStore,
 	within,
 } from "@earendil-works/p4/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/p4/v1/web";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/p4/v1/worker";
-import { PullRequest } from "../contract.ts";
+import { type FoundPullRequest, PullRequest, PullRequestFinder } from "../contract.ts";
+import { PrMemory } from "../pr-memory.ts";
 import { ghCheck, ghNowDetails, ghView, type Now } from "./watch-fixtures.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -66,11 +74,16 @@ async function copyPlugin(): Promise<void> {
 	}
 }
 
-/** The stand-in gh: `pr view` prints view.json, `api graphql` prints details.json, anything else fails. */
+/**
+ * The stand-in gh: `pr view` prints view.json (or, while a file `no-pr` is there, says the branch has no pull request),
+ * `api graphql` prints details.json, anything else fails.
+ */
 const FAKE_GH = `#!/bin/sh
 dir=$(dirname "$0")
 case "$1 $2" in
-  "pr view") cat "$dir/view.json"; exit 0 ;;
+  "pr view")
+    if [ -f "$dir/no-pr" ]; then echo 'no pull requests found for branch "feature/pane"' >&2; exit 1; fi
+    cat "$dir/view.json"; exit 0 ;;
   "api graphql") cat "$dir/details.json"; exit 0 ;;
 esac
 echo "fake gh: $*" >&2
@@ -161,6 +174,149 @@ describe("the agents' tools in a session", () => {
 	});
 });
 
+/** Runs `fn` as `who`, over a link signed in as them (what their page does). */
+async function as<T>(who: PagePerson, fn: (ctx: Ctx<P4Principal>) => Promise<T>): Promise<T> {
+	return (await t.client(who, context)).root(fn, context);
+}
+
+/** What `who`'s find of `query` answers. */
+function findAs(who: PagePerson, query: string): Promise<FoundPullRequest[]> {
+	return as(who, async (ctx) => (await ctx.get(PullRequestFinder, {})).find({ query }, ctx));
+}
+
+describe("finding a session by its pull request", () => {
+	/** Who makes the case's session and sets roles, as a plugin would. */
+	const BY = { kind: "plugin", plugin: ids.plugin("test.maker") } as const;
+
+	it("remembers a read, refreshes and forgets it, and answers only a person who may read the session", async () => {
+		const store = await thingsStore(t.host, context);
+		const owner = await machineOwner(t, context);
+		const reader = await person(t, { name: "Reader" }, context);
+		const session = sessionOf(
+			await store.makeWorkspace(
+				{
+					workspace: store.pi,
+					kind: SessionWorkspace.name,
+					name: "Pane work",
+					input: { shared: false, model: null, location: null },
+					by: BY,
+				},
+				context,
+			),
+		);
+		const agent = (await store.placesIn(session, context)).find(({ kind }) => kind === AgentKind.name)?.thing;
+		assert.ok(agent !== undefined);
+		await until(
+			store.madePending,
+			(rows) => rows.every(({ thing }) => thing !== agent),
+			within("the session made", context),
+		);
+		/** `who`'s finds of `query` in this case's session. */
+		const here = async (who: PagePerson, query: string) =>
+			(await findAs(who, query)).filter((found) => found.session === session);
+		/** Gives `reader` `role` on the session's agent thing. */
+		const role = (role: Role) =>
+			store.setRole(
+				{
+					workspace: session,
+					thing: agent,
+					party: { kind: "person", person: reader.person },
+					role,
+					source: BY,
+					by: BY,
+				},
+				context,
+			);
+		/** The owner's read of the session's pull request (the chip's call), as gh answers now. */
+		const read = () =>
+			as(owner, async (ctx) =>
+				(await ctx.get(PullRequest, { session })).read(
+					{ at: { machine, folder: ids.folder(repo) }, details: false },
+					ctx,
+				),
+			);
+
+		// Nothing read yet: nothing to find.
+		assert.deepEqual(await here(owner, "#123"), []);
+		await ghAnswers({ checks: [ghCheck("test", "fail")] });
+		assert.equal((await read()).kind, "pr");
+		const [found, ...more] = await here(owner, "#123");
+		assert.deepEqual(more, []);
+		assert.deepEqual(
+			found && [
+				found.sessionName,
+				found.repository,
+				found.number,
+				found.title,
+				found.head,
+				found.state,
+				found.checks,
+			],
+			["Pane work", "acme/shop", 123, "Add the pull request pane", "feature/pane", "open", "failing"],
+		);
+		assert.equal(found?.score, 100);
+		assert.equal((await here(owner, "12"))[0]?.score, 80, "a number's start");
+		assert.equal((await here(owner, "pull request pane")).length, 1, "the title's words");
+		assert.equal((await here(owner, "feature/pane")).length, 1, "the branch");
+		assert.deepEqual(await here(owner, "#124"), []);
+
+		// The access rule, checked at each find: no Read on the session, no answer.
+		assert.deepEqual(await findAs(reader, "#123"), [], "a person without Read gets nothing");
+		await role("viewer");
+		assert.deepEqual(
+			(await findAs(reader, "#123")).map((each) => each.session),
+			[session],
+			"Read on the session's agent thing suffices",
+		);
+		await role("none");
+		assert.deepEqual(await findAs(reader, "#123"), [], "taken away: nothing cached across finds");
+
+		// A watch's read refreshes the row of its pull request.
+		await t.host.root(async (ctx) => {
+			await (await ctx.get(PrMemory, {})).refresh(
+				{
+					session,
+					repository: "acme/shop",
+					number: 123,
+					title: "Add the pull request pane",
+					head: "feature/pane",
+					state: "merged",
+					checks: "passing",
+					readAt: Date.now() as FoundPullRequest["readAt"],
+				},
+				ctx,
+			);
+		}, context);
+		assert.deepEqual(
+			(await here(owner, "123")).map((each) => [each.state, each.checks]),
+			[["merged", "passing"]],
+		);
+
+		// The branch has no pull request any more: forgotten.
+		await writeFile(join(fake, "no-pr"), "");
+		try {
+			assert.equal((await read()).kind, "noPullRequest");
+		} finally {
+			await rm(join(fake, "no-pr"), { force: true });
+		}
+		assert.deepEqual(await here(owner, "#123"), []);
+
+		// Read again, then the session removed for good (what `SessionRemoved` runs): forgotten.
+		assert.equal((await read()).kind, "pr");
+		assert.equal((await here(owner, "#123")).length, 1);
+		await t.host.root(async (ctx) => (await ctx.get(PrMemory, {})).forgetSession({ session }, ctx), context);
+		assert.deepEqual(await here(owner, "#123"), []);
+	});
+
+	it("refuses a session's worker", async () => {
+		await assert.rejects(
+			t.host.root(async (ctx) => ctx.get(PullRequestFinder, {}), context, {
+				principal: { kind: "worker", session: "s-none" as SessionId },
+			}),
+		);
+	});
+});
+
 describe("the wake, in a session with a real worker", () => {
 	let owner: PagePerson;
 
@@ -201,6 +357,11 @@ describe("the wake, in a session with a real worker", () => {
 				(await ctx.get(PullRequest, { session })).watch({ at: { machine, folder: ids.folder(repo) } }, ctx),
 			);
 			assert.equal(watched.kind, "watching");
+			// A watch of the branch's pull request is remembered: the session is found by it.
+			assert.ok(
+				(await findAs(owner, "#123")).some((found) => found.session === session),
+				"found by its pull request",
+			);
 			await ghAnswers({ checks: [ghCheck("test", "fail")] });
 			const entries = await asOwner(async (ctx) => {
 				const list = await ctx.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });

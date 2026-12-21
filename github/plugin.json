@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "atlas.github",
-	"version": "0.2.3",
+	"version": "0.3.0",
 	"title": "GitHub",
 	"description": "A coding session's pull request: its checks, reviews and open review threads, read with the gh command on the session's machine, and watched for the agent, who gets a message when it changes.",
 	"icon": "published_with_changes",

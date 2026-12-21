@@ -1,4 +1,5 @@
-// The plugin's texts people read: the pane's and the chip's words, every empty state, the server's refusals.
+// The plugin's texts people read: the pane's and the chip's words, every empty state, the server's refusals, the
+// command menu's pull request rows.
 
 import { githubPlugin } from "./plugin.ts";
 
@@ -74,6 +75,10 @@ export const messages = githubPlugin.messages({
 		chipRunning: "checks running",
 		chipPassing: "checks passing",
 		chipNoChecks: "no checks",
+		findTitle: "Pull requests",
+		findMention: "pull request",
+		peopleOnly: "Only people can find sessions by their pull request.",
+		unnamedSession: "Unnamed session",
 	},
 	de: {
 		paneTitle: "Pull-Request",
@@ -151,5 +156,9 @@ export const messages = githubPlugin.messages({
 		chipRunning: "Checks laufen",
 		chipPassing: "Checks bestanden",
 		chipNoChecks: "keine Checks",
+		findTitle: "Pull-Requests",
+		findMention: "Pull-Request",
+		peopleOnly: "Nur Personen können Sitzungen über ihren Pull-Request finden.",
+		unnamedSession: "Unbenannte Sitzung",
 	},
 });

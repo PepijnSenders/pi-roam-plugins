@@ -259,6 +259,12 @@ export function repositoryOf(url: string | null): RepositoryRef | undefined {
 	return { host: address.host, owner, name };
 }
 
+/** A repository as people name it: `owner/name` on github.com, `host/owner/name` elsewhere. */
+export function repositoryName(repository: RepositoryRef): string {
+	const name = `${repository.owner}/${repository.name}`;
+	return repository.host === "github.com" ? name : `${repository.host}/${name}`;
+}
+
 /** gh's first line of error output worth showing, at most 300 characters. */
 export function firstLine(stderr: string): string {
 	const line = stderr

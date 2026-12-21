@@ -1,3 +1,17 @@
+## [0.3.0]
+
+### Added
+
+- Find a session by its pull request in the command menu (Cmd+K): type its number (`6091`, `#6091`, or the number's
+  start), or words of its title, branch or repository, and pick the row `#6091 Title` to open the session. Rows are
+  ranked with the menu's other matches, show the session's name, the repository, a state other than open and the
+  checks' mark. Only sessions the person may read, checked at each find; at most 20.
+- The pull request memory (table version 1): each read of the pane or the chip, and each watch of the branch's pull
+  request, keeps one row per session, machine and folder; a watch's reads refresh it; a read saying the branch has no
+  pull request drops it; a session removed for good loses its rows. A find reads only this memory, never GitHub, so a
+  session shows up once its pane or chip has read its pull request.
+- `PullRequestFinder` (people only): `find({ query })`.
+
 ## [0.2.3]
 
 - The chip stands in the composer's footer, beside the model and the figures, in their size and colour. Before, it

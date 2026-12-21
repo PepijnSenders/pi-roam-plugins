@@ -3,7 +3,8 @@
 // the machine at the session first (`placeReachNow`: Use reaches all of it, Read only the session's folders, Work for
 // an agent), reaches the machine anew, places the folder and runs gh there (`gh-run.ts`). A watch is checked so when
 // it starts; the loop then reads it as the server (`watcher.ts`). No token is kept: gh's own sign-in on the machine is
-// used.
+// used. Each read's pull request is remembered where the session works (`pr-memory.ts`), for a person's find of a
+// session by its pull request (`PullRequestFinder`, `pr-find.ts`), which reads only that memory.
 
 import {
 	type Admission,
@@ -28,12 +29,16 @@ import { callerOfPrincipal, type ExecutionEnv, givesTo, placedFolder, Things } f
 import { MachineConnections, type MachineKeep } from "@earendil-works/p4/v1/server/environments";
 import { placeReachNow, reachablePath } from "@earendil-works/p4/v1/server/files";
 import { serveToolSwitches } from "@earendil-works/p4/v1/server/harness";
+import { SessionRemoved } from "@earendil-works/p4/v1/server/sessions";
+import { checksMark } from "./checks.ts";
 import { GithubToolsKind, type PrRead, PullRequest, WATCH_SWITCHES, type WatchAnswer } from "./contract.ts";
-import { repositoryOf } from "./gh-parse.ts";
+import { repositoryName, repositoryOf } from "./gh-parse.ts";
 import { readPullRequest, readSnapshot } from "./gh-run.ts";
 import { reached } from "./machine.ts";
 import { messages } from "./messages.ts";
 import { githubPlugin } from "./plugin.ts";
+import { servePullRequestFinder } from "./pr-find.ts";
+import { PrMemory, servePrMemory } from "./pr-memory.ts";
 import { serveStore, WatchStore } from "./store.ts";
 import { firstSeen } from "./watch-diff.ts";
 import { TICK_MS } from "./watch-loop.ts";
@@ -42,11 +47,17 @@ import { serveWatcher } from "./watcher.ts";
 /** The GitHub tools' switches, a value per thing (`switchesValue`). */
 const GithubSwitches = githubPlugin.thingValue(GithubToolsKind, "switches", switchesValue(WATCH_SWITCHES));
 
-export default defineFacet((host) => {
+export default defineFacet((host, self) => {
 	serveToolSwitches(host, GithubToolsKind, WATCH_SWITCHES, GithubSwitches);
 	serveStore(host);
+	servePrMemory(host);
 	servePullRequest(host);
+	servePullRequestFinder(host);
 	serveWatcher(host);
+	// A session removed for good keeps no remembered pull request.
+	self.contribute(SessionRemoved, async (session, ctx) => {
+		await (await ctx.get(PrMemory, {})).forgetSession({ session }, ctx);
+	});
 });
 
 /** Serves `PullRequest` on `host`: for a person or an agent present in the session. */
@@ -58,6 +69,7 @@ function servePullRequest(host: FacetHost<P4Principal>): void {
 			const things = self.get(Things, {});
 			const keep = self.registry(MachineConnections);
 			const store = self.get(WatchStore, {});
+			const memory = self.get(PrMemory, {});
 			/** The machine and the placed folder at `at`, for this caller. */
 			const where = async (at: LocationInput, ctx: Ctx) =>
 				placedAt({ things, keep: keep.value }, session, at, caller, ctx);
@@ -65,11 +77,21 @@ function servePullRequest(host: FacetHost<P4Principal>): void {
 				watches: self.list("watches", [[store.watches.ofSession, { session }]]).value,
 				read: async ({ at, details }, ctx): Promise<PrRead> => {
 					const { env, folder } = await where(at, ctx);
-					return readPullRequest(env, folder, details, ctx);
+					const read = await readPullRequest(env, folder, details, ctx);
+					await remember(memory, { session, machine: at.machine, folder }, read, ctx);
+					return read;
 				},
 				watch: async ({ at, conversation, number }, ctx): Promise<WatchAnswer> => {
 					const { env, folder } = await where(at, ctx);
 					const read = await readSnapshot(env, folder, number, ctx);
+					// The branch's own pull request is what the place works on; another one asked by number is not.
+					if (number === undefined)
+						await remember(
+							memory,
+							{ session, machine: at.machine, folder },
+							read.kind === "read" ? { kind: "pr", pr: read.snapshot.pr } : read,
+							ctx,
+						);
 					if (read.kind !== "read") return read;
 					const { pr } = read.snapshot;
 					if (pr.state === "merged" || pr.state === "closed")
@@ -111,10 +133,43 @@ function servePullRequest(host: FacetHost<P4Principal>): void {
 	);
 }
 
-/** A repository as people name it: `owner/name` on github.com, `host/owner/name` elsewhere. */
-function repositoryName(repository: { readonly host: string; readonly owner: string; readonly name: string }): string {
-	const name = `${repository.owner}/${repository.name}`;
-	return repository.host === "github.com" ? name : `${repository.host}/${name}`;
+/**
+ * Keeps what `read` found at `at` in the memory: the pull request, or none when the branch has no pull request (any
+ * more); other answers (gh missing, a failure) leave it. A failure to write is reported, never the read's.
+ */
+async function remember(
+	memory: Reference<typeof PrMemory>,
+	at: { readonly session: SessionId; readonly machine: string; readonly folder: string },
+	read: PrRead,
+	ctx: Ctx,
+): Promise<void> {
+	try {
+		if (read.kind === "noPullRequest") {
+			await memory.forget(at, ctx);
+			return;
+		}
+		if (read.kind !== "pr") return;
+		const repository = repositoryOf(read.pr.url);
+		if (repository === undefined) return;
+		const { pr } = read;
+		await memory.remember(
+			{
+				...at,
+				repository: repositoryName(repository),
+				number: pr.number,
+				title: pr.title,
+				head: pr.head,
+				state: pr.state,
+				checks: checksMark(pr.checks),
+				url: pr.url ?? "",
+				readAt: epochNow(),
+			},
+			ctx,
+		);
+	} catch (error) {
+		ctx.abortSignal?.throwIfAborted();
+		console.error(`github: remembering the pull request of session ${at.session}: ${String(error)}`);
+	}
 }
 
 /** What a read reaches the machine through: the World and the machines' keeper. */

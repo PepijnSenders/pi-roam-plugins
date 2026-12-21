@@ -1,7 +1,7 @@
 // The GitHub plugin's contract (`atlas-github/contract`): a session's pull request as gh reads it on the machine a
 // conversation works on; `PullRequest { session }`, the object people and agents present in the session read it and
-// watch it through; and the GitHub tools kind (the agents' watch tools, one switch each). Data only: every facet
-// imports it.
+// watch it through; `PullRequestFinder`, a person's find of a session by the pull request it works on; and the GitHub
+// tools kind (the agents' watch tools, one switch each). Data only: every facet imports it.
 
 import {
 	arr,
@@ -16,6 +16,8 @@ import {
 	obj,
 	oneOf,
 	opt,
+	PersonId,
+	QUERY_MAX,
 	Server,
 	SessionId,
 	type Static,
@@ -197,6 +199,50 @@ export const PullRequest = githubPlugin.remote("pull-request", {
 			obj({ watch: opt(WatchId), number: opt(int({ min: 1 })), conversation: opt(ConversationKey) }),
 			obj({ stopped: int({ min: 0 }) }),
 		),
+	},
+});
+
+/** The one mark of a pull request's checks: any failing wins, then any running, then passing; `none` without checks. */
+export const ChecksMark = oneOf("failing", "running", "passing", "none");
+
+/** The most pull requests a find answers. */
+export const FIND_MAX = 20;
+
+/**
+ * A remembered pull request a find answered: the session working on it (its name now, `sessionName`), the pull request
+ * as the server last read it there (`readAt`), and how well it matched the query (`score`, on the mention ranking's
+ * scale: 100 the same, 80 a prefix, 60 words, 50 a substring).
+ */
+export const FoundPullRequest = obj({
+	session: SessionId,
+	sessionName: str({ max: 1000 }),
+	repository: str({ max: 500 }),
+	number: int({ min: 1 }),
+	title: str({ max: 1000 }),
+	head: str({ max: 500 }),
+	state: PrState,
+	checks: ChecksMark,
+	url: Url,
+	readAt: EpochMs,
+	score: int({ min: 0, max: 100 }),
+});
+
+/** A found pull request (see `FoundPullRequest`). */
+export type FoundPullRequest = Static<typeof FoundPullRequest>;
+
+/**
+ * The person's find of a session by its pull request: `find` answers the pull requests the server remembers reading
+ * (pane, chip, watch) that match `query` (a number, with or without `#`, exactly or as its start; else words of the
+ * title, the branch or the repository), best first, at most `FIND_MAX`, each only where the person may read its session
+ * now. It asks GitHub nothing. People only.
+ */
+export const PullRequestFinder = githubPlugin.remote("pull-request-finder", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	methods: {
+		find: method(obj({ query: str({ min: 1, max: QUERY_MAX }) }), arr(FoundPullRequest, { max: FIND_MAX })),
 	},
 });
 

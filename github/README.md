@@ -16,6 +16,22 @@ A coding session's pull request: its checks, reviews and open review threads, re
   session's composer, and in a session's header where another app places the session (the coding app's own session
   screen draws no header items).
 
+## Finding a session by its pull request
+
+In the command menu (Cmd+K), type a pull request's number (`6091` or `#6091`; the start of a number also matches), or
+words of its title, its branch or its repository. Each match is a row `#6091 Title`, with the session's name, the
+repository and the state (when not open) beside it, and the checks' mark (failing, running, passing) as its icon. It is
+ranked with the menu's other matches; picking it opens the session (not its Pull request pane: the menu has no
+supported way to open a session's side pane).
+
+The menu finds only what the server remembers reading: each read of the pane or the chip, and each watch, keeps the
+pull request where the session works (one row per session, machine and folder: repository, number, title, branch,
+state, checks, address, when read). **A session shows up once its pane or chip has read its pull request**, that is once
+it was opened with this plugin on; a find asks GitHub nothing, so a row is as fresh as the last read (a watch refreshes
+it each minute). A read saying the branch has no pull request drops the row; a session removed for good loses its rows.
+You get a row only for a session you may read (Read on its agent), checked at every find; at most 20 rows, queries of
+at most 200 characters. The rows are menu rows only: `@` in the composer does not offer them.
+
 ## Watching
 
 A watch is one pull request in one session, told to one conversation. While any watch exists, the server looks once a
@@ -37,7 +53,8 @@ end the turn, unwatch before handing the work back. After 10 wakes in a row with
 stops waking for those (the pane says so); other news still comes. A session whose work ended refuses the message: its
 watches end. Each delivery carries a request id made from its news, so a retry is placed once.
 
-Watches are kept in the plugin's store (version 1) and survive a restart.
+Watches are kept in the plugin's store (version 1) and survive a restart. The remembered pull requests (see above) are
+kept in a table of their own (version 1).
 
 ## For agents
 
@@ -56,6 +73,10 @@ The `gh` command on the session's machine (This device or an SSH host). gh uses 
 account; Pi stores no token. A person who may read the machine at the session (Use, or Read inside the session's
 folders) sees what that sign-in can see of the repository; an agent needs Work there. A watch is checked so when it
 starts; the server then reads it on its own, as the server.
+
+A find (`PullRequestFinder`) reads none of that: only the server's memory of earlier reads, for people with Read on
+the session. Its rows hold what the reader's gh saw (title, branch, state), so a person with Read on a session sees its
+pull request's title and branch even without reach of its machine; its transcript usually says as much.
 
 Each case without a pull request has its own line: gh not installed, gh not signed in (run `gh auth login` in a
 terminal on that machine), the folder is not a git repository, no GitHub remote, no pull request for the branch.

@@ -2,25 +2,30 @@
 // while one is, runs the loop (`watch-loop.ts`) as the server: gh through the machine's host reached anew for each
 // read, the news placed in the session through `SessionControl` (author: this plugin), each delivery with a request id
 // of its events, so a retried one is placed once. A session whose work ended refuses the send: its watches stop. With
-// no watch stored, nothing runs.
+// no watch stored, nothing runs. Each successful read refreshes the remembered rows of its pull request (`PrMemory`).
 
 import {
 	type Context,
 	type Ctx,
 	contribute,
+	epochNow,
 	type FacetHost,
 	isChordError,
 	type P4Principal,
+	type Reference,
 	type SessionId,
 } from "@earendil-works/p4/v1";
 import type { MachineId } from "@earendil-works/p4/v1/environments";
 import { ServerRuntime, Things } from "@earendil-works/p4/v1/server";
 import { MachineConnections } from "@earendil-works/p4/v1/server/environments";
 import { SessionControl } from "@earendil-works/p4/v1/sessions";
+import { checksMark } from "./checks.ts";
 import { readSnapshot } from "./gh-run.ts";
 import { reached } from "./machine.ts";
 import { githubPlugin } from "./plugin.ts";
-import { WatchStore } from "./store.ts";
+import { PrMemory } from "./pr-memory.ts";
+import { type WatchRecord, WatchStore } from "./store.ts";
+import type { Snapshot } from "./watch-diff.ts";
 import { type LoopDeps, runWhileWatched, type Sent, type WatchRead } from "./watch-loop.ts";
 
 /** Who the agent reads a watch's message from. */
@@ -30,6 +35,7 @@ const AUTHOR = { kind: "plugin", plugin: githubPlugin.name, name: "GitHub" } as 
 export function serveWatcher(host: FacetHost<P4Principal>): void {
 	contribute(host, githubPlugin.id("watcher"), (self) => {
 		const store = self.get(WatchStore, {});
+		const memory = self.get(PrMemory, {});
 		const things = self.get(Things, {});
 		const keep = self.registry(MachineConnections);
 		const runtime = self.registry(ServerRuntime);
@@ -58,7 +64,10 @@ export function serveWatcher(host: FacetHost<P4Principal>): void {
 						throw error;
 					}
 					const read = await readSnapshot(env, row.folder, row.number, ctx);
-					if (read.kind === "read") return read;
+					if (read.kind === "read") {
+						await refreshMemory(memory, row, read.snapshot, ctx);
+						return read;
+					}
 					return { kind: "failed", problem: read.kind, detail: "detail" in read ? read.detail : "" };
 				},
 				send: (session, conversation, text, requestId) =>
@@ -68,6 +77,34 @@ export function serveWatcher(host: FacetHost<P4Principal>): void {
 			await runWhileWatched(deps);
 		});
 	});
+}
+
+/** Gives the remembered rows of watch `row`'s pull request what its read found; a failure to write is only reported. */
+async function refreshMemory(
+	memory: Reference<typeof PrMemory>,
+	row: WatchRecord,
+	snapshot: Snapshot,
+	context: Ctx,
+): Promise<void> {
+	const { pr } = snapshot;
+	try {
+		await memory.refresh(
+			{
+				session: row.session,
+				repository: row.repository,
+				number: row.number,
+				title: pr.title,
+				head: pr.head,
+				state: pr.state,
+				checks: checksMark(pr.checks),
+				readAt: epochNow(),
+			},
+			context,
+		);
+	} catch (error) {
+		context.abortSignal?.throwIfAborted();
+		console.error(`github: remembering watch ${row.watch}'s pull request: ${String(error)}`);
+	}
 }
 
 /** Places `text` in `session`'s conversation `conversation` (the main one when "") as this plugin, as the server. */
