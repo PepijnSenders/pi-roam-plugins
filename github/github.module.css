@@ -1,0 +1,99 @@
+/* The Pull request pane and its chip: one scrolling column that fits a phone's width and a desktop pane alike. */
+
+.pane {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	height: 100%;
+	min-width: 0;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-medium);
+	box-sizing: border-box;
+}
+
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-width: 0;
+}
+
+.title {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.note {
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-width: 0;
+}
+
+.list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.item {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.itemBody {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.where {
+	font: var(--semantic-typography-code-secondary);
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+.pass {
+	color: var(--semantic-color-text-positive);
+}
+
+.fail {
+	color: var(--semantic-color-text-negative);
+}
+
+.running {
+	color: var(--semantic-color-text-warning);
+}
+
+.skipped {
+	color: var(--semantic-color-text-secondary);
+}
+
+.detail {
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	border: none;
+	background: none;
+	padding: 0 var(--semantic-dimension-space-padding-x-small);
+	color: var(--semantic-color-text-primary);
+	font: inherit;
+	cursor: pointer;
+}
