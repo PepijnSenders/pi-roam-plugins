@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "atlas.schedule",
+	"version": "0.1.0",
+	"title": "Schedule",
+	"description": "Scheduled tasks: at set times, start a new session at a place with a prompt, so an agent does the work unattended.",
+	"icon": "calendar_month",
+	"requires": ["pi.harness", "pi.sessions"]
+}

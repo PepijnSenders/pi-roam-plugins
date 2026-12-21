@@ -1,0 +1,142 @@
+/* A place's scheduled tasks and their form: one scrolling column that fits a phone's width, a side pane and a page. */
+
+.pane {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	height: 100%;
+	min-height: 0;
+	min-width: 0;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-medium);
+	box-sizing: border-box;
+}
+
+/* The place's own view: the column no wider than a line reads well. */
+.place {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	width: 100%;
+	max-width: 42rem;
+	margin-inline: auto;
+}
+
+.head {
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-medium) 0;
+}
+
+.bar {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-width: 0;
+}
+
+.end {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-inline-start: auto;
+	flex: none;
+}
+
+.note {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+.warn {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-warning);
+	overflow-wrap: anywhere;
+}
+
+.fail {
+	color: var(--semantic-color-text-negative);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A task: its lines close together, a hairline between two. */
+.item {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-width: 0;
+	padding-block: var(--semantic-dimension-space-padding-medium);
+	border-top: 1px solid var(--semantic-color-border-secondary);
+}
+
+.name {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 600;
+	color: var(--semantic-color-text-primary);
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Short facts on one line, a dot between them. */
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.facts > * + *::before {
+	content: "·";
+	display: inline-block;
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+}
+
+/* A link in the text's own colour: underlined only under the pointer or the keyboard. */
+.link {
+	color: var(--semantic-color-text-primary);
+	text-decoration: none;
+}
+
+.link:hover,
+.link:focus-visible {
+	text-decoration: underline;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	min-width: 0;
+}
+
+.days {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.model {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.label {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+}

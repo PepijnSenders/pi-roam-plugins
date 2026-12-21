@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "atlas.worktrees",
+	"version": "0.1.0",
+	"title": "Worktrees",
+	"description": "Each new session of a project gets its own git worktree and branch, on the machine the project lives on.",
+	"icon": "call_split",
+	"requires": ["pi.environments", "pi.files", "pi.harness", "pi.sessions"]
+}

@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "atlas.voice",
+	"version": "0.1.0",
+	"title": "Voice",
+	"description": "Dictate into a session's composer with the browser's own speech recognition: the words go into the message field, to edit before sending.",
+	"icon": "keyboard",
+	"requires": ["pi.preferences", "pi.transcript"]
+}

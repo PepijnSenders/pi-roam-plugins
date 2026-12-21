@@ -1,0 +1,72 @@
+/*
+ * The microphone button beside Send (Elanor's icon button, as the composer's own are) while pressed, and the line before
+ * it: the words heard so far, provisional (italic, muted, a pulsing dot before them),
+ * or why dictation stopped. Elanor's tokens only.
+ */
+
+/* Listening: the fill of a switch left on, as the composer's chat mode has it; the stop mark says it without colour. */
+.button[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+/* The words heard so far: one line, their end kept in view (the start cut in `dictate.tsx`). */
+.interim {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	max-inline-size: 24rem;
+	overflow: hidden;
+	white-space: nowrap;
+	font: var(--semantic-typography-ui-secondary);
+	font-style: italic;
+	color: var(--semantic-color-text-secondary);
+}
+
+.interim::before {
+	content: "";
+	flex: none;
+	inline-size: 0.5em;
+	block-size: 0.5em;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-icon-information);
+	animation: pulse 1.2s ease-in-out infinite;
+}
+
+/* Too long for the row (a phone's): cut at its start, as the person speaks at its end. */
+.words {
+	display: flex;
+	justify-content: flex-end;
+	min-inline-size: 0;
+	overflow: hidden;
+}
+
+@keyframes pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.interim::before {
+		animation: none;
+	}
+}
+
+/* Why dictation stopped: it may wrap, the row growing with it. */
+.problem {
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-negative);
+	overflow-wrap: anywhere;
+}
+
+/* Read by a screen reader, not shown. */
+.unseen {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
