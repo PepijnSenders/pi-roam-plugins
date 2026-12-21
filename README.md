@@ -17,10 +17,10 @@ Expect breaking changes while Pi Roam's plugin API moves.
 From this repository, pinned to a release tag (Pi Roam fetches it with git):
 
 ```sh
-pi-roam plugin install git:github.com/PepijnSenders/pi-roam-plugins@v0.2.1 --yes
+pi-roam plugin install git:github.com/PepijnSenders/pi-roam-plugins@v0.2.2 --yes
 ```
 
-Without `@v0.2.1` the Pi follows the default branch. The repository holds all plugins listed above; switch the ones
+Without `@v0.2.2` the Pi follows the default branch. The repository holds all plugins listed above; switch the ones
 you do not want off on the Plugins page.
 
 `atlas.github` needs `gh` installed and signed in (`gh auth login`) on every machine a session works on.

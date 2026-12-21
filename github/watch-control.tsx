@@ -51,7 +51,7 @@ export function WatchControl({
 		await action.run((ctx) => calls.unwatch({ watch: watched.watch }, ctx));
 	};
 	return (
-		<div className={styles.section} data-github-watch={watched === undefined ? "off" : "on"}>
+		<div className={styles.watch} data-github-watch={watched === undefined ? "off" : "on"}>
 			<div className={styles.row}>
 				{watched === undefined ? (
 					<Button

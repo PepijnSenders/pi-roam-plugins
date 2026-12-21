@@ -1,3 +1,8 @@
+## [0.2.2]
+
+- The Pull request pane is quieter: a state pill and the branches on one line with Refresh, the title in the text's
+  own colour, counts by state, and passed and skipped checks folded behind their count.
+
 ## [0.2.1]
 
 - A check that ran more than once on the head commit counts once, with its newest run's state. Before, a failed or

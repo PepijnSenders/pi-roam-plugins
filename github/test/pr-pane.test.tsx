@@ -121,7 +121,12 @@ describe("the pull request pane", () => {
 		await p.screen.findByText("feature/pane → main");
 		await p.screen.findByText("Has conflicts");
 		await p.screen.findByText("Changes requested");
-		await p.screen.findByText("1 failing, 2 running, 2 passing, 1 skipped");
+		assert.deepEqual(
+			[...document.querySelectorAll("[data-github-checks-total] > span")].map((each) => each.textContent),
+			["1 failing", "2 running", "2 passing", "1 skipped"],
+		);
+		// Passed and skipped checks are folded away; failing and running ones are not.
+		assert.equal(document.querySelectorAll("details [data-github-check]").length, 3);
 		const checks = [...document.querySelectorAll("[data-github-check]")].map((each) =>
 			each.getAttribute("data-github-check"),
 		);
@@ -140,7 +145,7 @@ describe("the pull request pane", () => {
 		await open(() => OPEN_READ, PHONE);
 		const p = page!;
 		await p.screen.findByRole("link", { name: "#123 Add the pull request pane" });
-		await p.screen.findByText("1 failing, 2 running, 2 passing, 1 skipped");
+		await p.screen.findByText("1 failing");
 		await p.screen.findByRole("button", { name: "Refresh" });
 		assert.deepEqual(p.errors, []);
 	});
@@ -148,7 +153,7 @@ describe("the pull request pane", () => {
 	it("reads again on Refresh", async () => {
 		const { reads } = await open(() => OPEN_READ);
 		const p = page!;
-		await p.screen.findByText("1 failing, 2 running, 2 passing, 1 skipped");
+		await p.screen.findByText("1 failing");
 		const before = reads();
 		await p.user.click(p.screen.getByRole("button", { name: "Refresh" }));
 		await waitFor(() => assert.equal(reads(), before + 1));

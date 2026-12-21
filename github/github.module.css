@@ -19,12 +19,105 @@
 	min-width: 0;
 }
 
+/* A pull request's head: one block, its lines close together. */
+.head {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-width: 0;
+}
+
+/* The head's first line: the state, the branches, and Refresh at its end. */
+.bar {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-width: 0;
+}
+
+.end {
+	margin-inline-start: auto;
+	flex: none;
+}
+
+.pill {
+	flex: none;
+	padding: 0 var(--semantic-dimension-space-padding-x-small);
+	border-radius: var(--semantic-dimension-radius-full);
+	font: var(--semantic-typography-ui-tertiary);
+	background: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.open {
+	background: var(--semantic-color-background-fill-secondary-positive);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+}
+
+.merged {
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-on-secondary-fill-information);
+}
+
+.closed {
+	background: var(--semantic-color-background-fill-secondary-negative);
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+}
+
 .title {
 	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 600;
+	color: var(--semantic-color-text-primary);
 	overflow-wrap: anywhere;
 }
 
+.number {
+	font-weight: 400;
+	color: var(--semantic-color-text-secondary);
+}
+
+/* A link in the text's own colour: underlined only under the pointer or the keyboard. */
+.link {
+	color: inherit;
+	text-decoration: none;
+}
+
+.link:hover,
+.link:focus-visible {
+	text-decoration: underline;
+}
+
+.name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Short facts on one line, a dot between them. */
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.facts > * + *::before {
+	content: "·";
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+}
+
+/* The watch control under the head: its button, then its notes. */
+.watch {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-width: 0;
+}
+
 .note {
+	font: var(--semantic-typography-ui-secondary);
 	color: var(--semantic-color-text-secondary);
 	overflow-wrap: anywhere;
 }
@@ -34,6 +127,15 @@
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	min-width: 0;
+	padding-top: var(--semantic-dimension-space-padding-medium);
+	border-top: 1px solid var(--semantic-color-border-secondary);
+}
+
+.label {
+	margin: 0;
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+	color: var(--semantic-color-text-primary);
 }
 
 .list {
@@ -50,6 +152,7 @@
 	align-items: flex-start;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	min-width: 0;
+	font: var(--semantic-typography-ui-secondary);
 	overflow-wrap: anywhere;
 }
 
@@ -59,7 +162,66 @@
 	min-width: 0;
 }
 
+/* A check: its mark, then its name. */
+.check {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-width: 0;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-primary);
+}
+
+.mark {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	height: 1lh;
+}
+
+.icon {
+	display: inline-flex;
+	width: var(--semantic-dimension-size-icon-small);
+	height: var(--semantic-dimension-size-icon-small);
+}
+
+.icon > svg {
+	width: 100%;
+	height: 100%;
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* Read by a screen reader, not shown. */
+.unseen {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.folded > .list {
+	padding-top: var(--semantic-dimension-space-gap-x-small);
+}
+
+.summary {
+	width: fit-content;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.summary:hover {
+	color: var(--semantic-color-text-primary);
+}
+
 .where {
+	min-width: 0;
 	font: var(--semantic-typography-code-secondary);
 	color: var(--semantic-color-text-secondary);
 	overflow-wrap: anywhere;
