@@ -5,7 +5,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { checksMark, countChecks } from "../checks.ts";
 import type { PrDetails } from "../contract.ts";
-import { detailsOf, EXCERPT_MAX, excerptOf, failureOf, pullRequestOf, repositoryOf, webUrl } from "../gh-parse.ts";
+import {
+	checksOf,
+	detailsOf,
+	EXCERPT_MAX,
+	excerptOf,
+	failureOf,
+	pullRequestOf,
+	repositoryOf,
+	webUrl,
+} from "../gh-parse.ts";
 import {
 	DETAILS,
 	DRAFT_VIEW,
@@ -84,6 +93,45 @@ describe("pullRequestOf", () => {
 		assert.equal(pr.title, "");
 		assert.equal(pr.url, null);
 		assert.deepEqual(pr.checks, []);
+	});
+});
+
+describe("checksOf", () => {
+	const run = (name: string, conclusion: string, startedAt: string) => ({
+		__typename: "CheckRun",
+		name,
+		workflowName: "PR Metadata",
+		status: "COMPLETED",
+		conclusion,
+		startedAt,
+		detailsUrl: "https://github.com/acme/app/actions/runs/1",
+	});
+
+	it("keeps a check's newest run: a re-run replaces the failed or cancelled one before it", () => {
+		const checks = checksOf([
+			run("metadata-passed", "FAILURE", "2026-12-21T09:38:50Z"),
+			run("checks", "CANCELLED", "2026-12-21T09:38:38Z"),
+			run("metadata-passed", "SUCCESS", "2026-12-21T09:40:02Z"),
+			run("checks", "SUCCESS", "2026-12-21T09:39:16Z"),
+		]);
+		assert.deepEqual(
+			checks.map((check) => [check.name, check.state]),
+			[
+				["PR Metadata / metadata-passed", "pass"],
+				["PR Metadata / checks", "pass"],
+			],
+		);
+		assert.deepEqual(countChecks(checks), { failing: 0, running: 0, passing: 2, skipped: 0 });
+	});
+
+	it("keeps the newest run whatever the listed order, and the later listed of two started together", () => {
+		const newerFirst = checksOf([
+			run("a", "FAILURE", "2026-12-21T10:00:00Z"),
+			run("a", "SUCCESS", "2026-12-21T09:00:00Z"),
+		]);
+		assert.equal(newerFirst[0]?.state, "fail");
+		const together = checksOf([run("a", "FAILURE", ""), run("a", "SUCCESS", "")]);
+		assert.equal(together[0]?.state, "pass");
 	});
 });
 

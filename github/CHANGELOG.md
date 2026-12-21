@@ -1,3 +1,8 @@
+## [0.2.1]
+
+- A check that ran more than once on the head commit counts once, with its newest run's state. Before, a failed or
+  cancelled run stayed listed as failing beside the re-run that passed, in the pane, the chip and a watch's messages.
+
 ## [0.2.0]
 
 ### Added

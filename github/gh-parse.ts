@@ -115,6 +115,28 @@ function checkOf(entry: unknown): Check {
 	};
 }
 
+/** When a rollup entry started (a check run's `startedAt`, a status's `createdAt`); 0 when it says neither. */
+function startedOf(entry: unknown): number {
+	const at = Date.parse(text(field(entry, "startedAt")) || text(field(entry, "createdAt")));
+	return Number.isNaN(at) ? 0 : at;
+}
+
+/**
+ * The rollup's entries as checks, one per name: GitHub lists every run of a check on the head commit, a cancelled or
+ * failed one beside the re-run that replaced it, and a check's state is its newest run's (as GitHub's own page shows).
+ * Of two runs started at the same time the later listed wins. The order is each check's first place in the rollup.
+ */
+export function checksOf(entries: readonly unknown[]): Check[] {
+	const newest = new Map<string, { readonly check: Check; readonly started: number }>();
+	for (const entry of entries) {
+		const check = checkOf(entry);
+		const started = startedOf(entry);
+		const held = newest.get(check.name);
+		if (held === undefined || started >= held.started) newest.set(check.name, { check, started });
+	}
+	return [...newest.values()].map((held) => held.check);
+}
+
 /** A completed check run's conclusion as a state: success passes, neutral and skipped skip, the rest fail. */
 function conclusionState(conclusion: string): Check["state"] {
 	if (conclusion === "SUCCESS") return "pass";
@@ -158,7 +180,7 @@ export function pullRequestOf(view: unknown, details: PrDetails): PullRequestInf
 		base: cut(text(field(view, "baseRefName")), 500),
 		mergeable: mergeableOf(text(field(view, "mergeable"))),
 		review: decisionOf(text(field(view, "reviewDecision"))),
-		checks: list(field(view, "statusCheckRollup")).map(checkOf),
+		checks: checksOf(list(field(view, "statusCheckRollup"))),
 		details,
 	};
 }
