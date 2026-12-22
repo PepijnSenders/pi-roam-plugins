@@ -21,7 +21,7 @@ Each new session of a project gets its own git worktree and branch, on the machi
 Before its agent's first turn, however the session starts: a person's message, another session's agent, or a plugin
 such as a scheduler. The session's worker holds the first message until the worktree is made and the session is moved.
 Pi Roam holds a message 10 seconds at most; when git takes longer the message appears, and the agent's first request
-waits as long as git needs. Subagents work in their session's worktree. Two sessions started at once are made one
+waits for git (its bounds are below). Subagents work in their session's worktree. Two sessions started at once are made one
 after the other.
 
 Once per session, and only while its agent has said nothing: sessions from before the switch was on, forks and
@@ -30,6 +30,10 @@ duplicates stay in the folder they have.
 Nothing is made, and the session stays in the project's folder with the reason in its pane and chip, when the folder is
 in no git repository, git is missing, the repository is bare or a submodule, the worktree's folder or branch is there
 already, neither base can be read, or the machine can't be used. What git left half-made is taken back.
+
+A connection to an SSH host that breaks while git works there is tried again for about half a minute, and the worktree
+made anew. Whatever stays behind (the host did not come back, the server stopped) is taken back by the next worktree
+made in that repository; one that someone has worked in since is kept and listed.
 
 ## Continue a branch or pull request
 
@@ -68,6 +72,7 @@ only to those who may read that session.
 
 - A fresh worktree holds the committed files only: no `node_modules`, no `.env`, nothing ignored. The agent installs what
   it needs. Each worktree takes the disk of a checkout.
+- Git gets 30 seconds to fetch and 3 minutes to write a worktree's files. A larger checkout is refused and taken back.
 - Submodules are not initialised, and git refuses to remove a worktree with initialised ones.
 - Git LFS files come through git's own filter, when git-lfs is set up on the machine. The repository's `post-checkout`
   hook runs.

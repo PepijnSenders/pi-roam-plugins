@@ -58,7 +58,8 @@ async function runGh(env: ExecutionEnv, argv: readonly string[], cwd: string, co
 		argv,
 		{
 			cwd,
-			timeout: GH_TIMEOUT_MS,
+			// An environment takes seconds.
+			timeout: GH_TIMEOUT_MS / 1000,
 			env: GH_ENV,
 			onOutput: (chunk, _context, info) => {
 				if (info.stream === "stderr") {

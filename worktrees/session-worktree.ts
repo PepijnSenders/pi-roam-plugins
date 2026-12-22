@@ -36,9 +36,9 @@ import {
 	type StartAnswer,
 	type WhereAnswer,
 } from "./contract.ts";
-import { firstLine } from "./git-run.ts";
+import { firstLine, MachineLost } from "./git-run.ts";
 import type { Jobs } from "./jobs.ts";
-import { placed, type Reaching, reachedFor } from "./machine.ts";
+import { answering, placed, type Reaching, reachedFor } from "./machine.ts";
 import { messages } from "./messages.ts";
 import { namedRef, slugOf } from "./names.ts";
 import { type Host, mainLocation, moveSession, placesAbove, ticksOn } from "./session.ts";
@@ -102,7 +102,7 @@ export function serveSessionWorktree(host: FacetHost<P4Principal>, jobs: Jobs): 
 				},
 				where: async ({ at }, ctx): Promise<WhereAnswer> => {
 					const env = await reachedFor(reaching, session, at.machine, caller, ctx);
-					const where = await whereIs(env, await placed(env, at.folder, ctx), ctx);
+					const where = await answering(whereIs(env, await placed(env, at.folder, ctx), ctx));
 					if (where.kind === "refused")
 						return where.reason === "notRepository" || where.reason === "gitMissing"
 							? { kind: where.reason }
@@ -181,9 +181,14 @@ async function checkout(work: Making, ref: string, ctx: Ctx<P4Principal>): Promi
 	return answer;
 }
 
+/** The pauses before a make whose machine stopped answering is tried again: a connection that breaks is often back soon. */
+const AGAIN_MS = [2_000, 5_000, 10_000, 15_000] as const;
+
 /**
  * Reaches the machine of `at` for the caller, makes a worktree there with `make` and moves the session to it; what
- * `make` answers besides one made is answered as it is.
+ * `make` answers besides one made is answered as it is. A machine lost in the make is reached anew and the make done
+ * again (it first takes back what the one before left), a few times (`AGAIN_MS`): else one broken connection would
+ * leave the session at work in its place's folder.
  */
 async function makeAndMove<Other extends Refused | { readonly kind: "already" }>(
 	work: Making,
@@ -192,15 +197,22 @@ async function makeAndMove<Other extends Refused | { readonly kind: "already" }>
 	ctx: Ctx<P4Principal>,
 ): Promise<Made | Refused | Other> {
 	const { session, caller, reaching, host } = work;
-	let env: ExecutionEnv;
-	let folder: string;
-	try {
-		env = await reachedFor(reaching, session, at.machine, caller, ctx);
-		folder = await placed(env, at.folder, ctx);
-	} catch (error) {
-		return refused("unreachable", wordsOf(error));
+	let made: MadeWorktree | Other | undefined;
+	for (let tried = 0; made === undefined; tried++) {
+		let reached = false;
+		try {
+			const env = await reachedFor(reaching, session, at.machine, caller, ctx);
+			const folder = await placed(env, at.folder, ctx);
+			reached = true;
+			made = await make(env, folder, ledgerOf(work, at, ctx));
+		} catch (error) {
+			if (reached && !(error instanceof MachineLost)) throw error;
+			const pause = AGAIN_MS[tried];
+			// Not there at the first reach: refused at once, nothing was begun.
+			if (pause === undefined || (tried === 0 && !reached)) return refused("unreachable", wordsOf(error));
+			await new Promise((resolve) => setTimeout(resolve, pause));
+		}
 	}
-	const made = await make(env, folder, ledgerOf(work, at, ctx));
 	if (made.kind !== "made") return made;
 	try {
 		const location = await moveSession(host, session, { machine: at.machine, folder: made.folder as never }, ctx);

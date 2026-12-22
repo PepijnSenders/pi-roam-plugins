@@ -3,14 +3,24 @@
 // (`makeNew`), a worktree on an existing branch or a pull request's (`makeOnBranch`), a worktree's state on disk
 // (`diskState`) and its removal (`removeWorktree`). A make writes its worktree in the `Ledger` before git touches the
 // disk and marks it ready after: one that fails takes back what it made (the folder, git's record of it, a branch it
-// made), and one cut off (the server stopped) is taken back by the next make in that repository. So no half-made
-// worktree stays. Nothing else here removes a worktree but `removeWorktree`, which a person asks for and which refuses
-// one with changes or unpushed commits.
+// made), and one cut off (the server stopped, the machine's connection broke) is taken back by the next make in that
+// repository, unless someone has worked in it since: that one is listed instead. So no half-made worktree stays. A
+// machine lost on the way ends every sequence here with `MachineLost`. Nothing else here removes a worktree but
+// `removeWorktree`, which a person asks for and which refuses one with changes or unpushed commits.
 
 import { type Context, invalid } from "@earendil-works/p4/v1";
 import type { ExecutionEnv } from "@earendil-works/p4/v1/server";
 import type { DiskState, Refusal, Refused, Removed, Worktree, WorktreeId } from "./contract.ts";
-import { ADD_TIMEOUT_MS, GIT_TIMEOUT_MS, type Ran, REMOTE_TIMEOUT_MS, run, succeeded, whyNot } from "./git-run.ts";
+import {
+	ADD_TIMEOUT_MS,
+	GIT_TIMEOUT_MS,
+	onDisk,
+	type Ran,
+	REMOTE_TIMEOUT_MS,
+	run,
+	succeeded,
+	whyNot,
+} from "./git-run.ts";
 import { messages } from "./messages.ts";
 import { baseName, branchOf, folderOfBranch, joinPath, type NamedRef, parentOf, worktreesFolderOf } from "./names.ts";
 
@@ -101,8 +111,7 @@ async function hasRef(env: ExecutionEnv, cwd: string, ref: string, context: Cont
 
 /** Whether `path` is there on `env` (a failure to tell counts as there: nothing is made over it). */
 async function there(env: ExecutionEnv, path: string, context: Context): Promise<boolean> {
-	const found = await env.exists(path, context);
-	return !found.ok || found.value;
+	return (await onDisk(env, path, context)) !== false;
 }
 
 /**
@@ -180,30 +189,41 @@ async function unpushedOn(
 }
 
 /**
- * Takes back a make that failed or was cut off: the worktree (git's record and its folder, neither there before the
- * make) and the branch when the make made it (one tracking the remote's only while nothing was committed on it). Best
- * effort: each step runs whatever the one before answered.
+ * Takes back a make: the worktree (git's record and its folder, neither there before the make; with `force` whatever is
+ * in it), and the branch when the make made it and nothing was committed on it since. Best effort: each step runs
+ * whatever the one before answered.
  */
-async function takeBack(env: ExecutionEnv, making: Making, context: Context): Promise<void> {
-	const { repository, path, branch } = making;
-	await git(env, repository, ["worktree", "remove", "--force", "--force", path], context);
+async function takeBack(env: ExecutionEnv, making: Making, force: boolean, context: Context): Promise<void> {
+	const { repository, path, branch, base } = making;
+	await git(env, repository, ["worktree", "remove", ...(force ? ["--force", "--force"] : []), path], context);
 	await git(env, repository, ["worktree", "prune"], context);
 	const ref = `refs/heads/${branch}`;
 	if (!making.newBranch || !(await hasRef(env, repository, ref, context))) return;
-	if (making.made || (await unpushedOn(env, repository, [ref], "", context)) === 0)
+	if ((await unpushedOn(env, repository, [ref], base, context)) === 0)
 		await git(env, repository, ["branch", "-D", branch], context);
 }
 
-/** Takes back every make in `repository` that never ended; one whose folder stays keeps its row for the next try. */
+/**
+ * Takes back every make in `repository` that never ended. One git itself did not finish (it keeps a new worktree locked
+ * as `initializing` until its files are there) goes with what is in it. Of another git finished everything, so changes
+ * in it are someone's: it stays and is listed from here on, for a person to decide.
+ */
 async function takeBackUnfinished(
 	env: ExecutionEnv,
 	repository: string,
 	ledger: Ledger,
 	context: Context,
 ): Promise<void> {
-	for (const making of await ledger.unfinished(repository)) {
-		await takeBack(env, making, context);
+	const unfinished = await ledger.unfinished(repository);
+	if (unfinished.length === 0) return;
+	const listed = await git(env, repository, ["worktree", "list", "--porcelain"], context);
+	const records = succeeded(listed) ? listed.stdout.split("\n\n").map((record) => record.split("\n")) : [];
+	for (const making of unfinished) {
+		const record = records.find((lines) => lines[0] === `worktree ${making.path}`);
+		const halfMade = record?.includes("locked initializing") === true;
+		await takeBack(env, making, halfMade, context);
 		if (!(await there(env, making.path, context))) await ledger.drop(making.worktree);
+		else if (!halfMade) await ledger.finish(making.worktree);
 	}
 }
 
@@ -230,8 +250,10 @@ async function add(
 	}
 	const why = whyNot(added, "git worktree add");
 	// Someone else made that folder or branch since it was looked for: theirs, not this make's to take back.
-	if (!/^fatal: .*already exists/.test(why)) await takeBack(env, making, context);
-	await ledger.drop(id);
+	const theirs = /^fatal: .*already exists/.test(why);
+	if (!theirs) await takeBack(env, making, true, context);
+	// A folder that could not be taken back keeps its row: the next make tries again.
+	if (theirs || !(await there(env, making.path, context))) await ledger.drop(id);
 	return refused("failed", why);
 }
 
@@ -239,8 +261,7 @@ async function add(
 async function counterpart(env: ExecutionEnv, path: string, prefix: string, context: Context): Promise<string> {
 	if (prefix === "") return path;
 	const folder = joinPath(path, prefix);
-	const found = await env.exists(folder, context);
-	return found.ok && found.value ? folder : path;
+	return (await onDisk(env, folder, context)) === true ? folder : path;
 }
 
 /**
@@ -397,9 +418,9 @@ type OnDisk = Pick<Worktree, "repository" | "path" | "branch" | "base" | "made">
 /** `worktree`'s state on disk now (see `DiskState`): the commits of what is checked out there and of its branch. */
 export async function diskState(env: ExecutionEnv, worktree: OnDisk, context: Context): Promise<DiskState> {
 	const { path, branch, base } = worktree;
-	const found = await env.exists(path, context);
-	if (!found.ok) return { kind: "failed", detail: found.error.message.slice(0, 1000) };
-	if (!found.value) return { kind: "gone" };
+	const found = await onDisk(env, path, context);
+	if (typeof found === "string") return { kind: "failed", detail: found.slice(0, 1000) };
+	if (!found) return { kind: "gone" };
 	const status = await git(env, path, ["status", "--porcelain=v1", "--untracked-files=normal"], context);
 	if (!succeeded(status)) return { kind: "failed", detail: whyNot(status, "git status") };
 	const own = `refs/heads/${branch}`;

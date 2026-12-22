@@ -8,6 +8,7 @@ import type { MachineId } from "@earendil-works/p4/v1/environments";
 import { type ExecutionEnv, placedFolder, type Things } from "@earendil-works/p4/v1/server";
 import { type MachineKeep, reachMachine } from "@earendil-works/p4/v1/server/environments";
 import { placeReachNow } from "@earendil-works/p4/v1/server/files";
+import { MachineLost } from "./git-run.ts";
 import { messages } from "./messages.ts";
 
 /** What a reach goes through: the World and the machines' keeper. */
@@ -40,6 +41,18 @@ export async function reachedFor(
 	if (host === undefined)
 		throw invalid("args", `worktrees: no machine ${machine}`, { message: messages.message("unreachableMachine") });
 	return host.env;
+}
+
+/** What `work` answers; a machine lost in it is refused in words. */
+export async function answering<T>(work: Promise<T>): Promise<T> {
+	try {
+		return await work;
+	} catch (error) {
+		if (!(error instanceof MachineLost)) throw error;
+		throw invalid("args", `worktrees: the machine stopped answering: ${error.message}`, {
+			message: messages.message("unreachableMachine"),
+		});
+	}
 }
 
 /** `folder` placed on `env` (links followed, the machine's spelling); refused in words when it isn't there. */

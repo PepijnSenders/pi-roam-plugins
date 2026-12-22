@@ -1,3 +1,7 @@
+## [0.3.1]
+
+- A `gh` command that hangs is stopped after 20 seconds. Before, the limit was given in the wrong unit and was hours.
+
 ## [0.3.0]
 
 ### Added

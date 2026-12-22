@@ -1,3 +1,14 @@
+## [0.1.1]
+
+### Fixed
+
+- A connection to an SSH host that broke while git made a worktree left that worktree and its branch behind, in no list.
+  They are now taken back, by the session itself when the host is back within about half a minute, else by the next
+  worktree made in that repository. One that someone has worked in since is kept and listed.
+- After such a break the session stayed in the project's folder. Its worktree is now made again.
+- The time bounds on git were 1000 times too long, so a remote that hung held a session's first request for hours. A
+  fetch now ends after 30 seconds, and the worktree starts at the local default branch.
+
 ## [0.1.0]
 
 ### Added

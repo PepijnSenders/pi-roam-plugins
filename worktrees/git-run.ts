@@ -2,7 +2,9 @@
 // bound on what it prints; neither ever prompts or pages. A repository's configuration is untrusted, so its fsmonitor
 // hook is turned off; its other hooks run as they would in the person's own `git worktree add` (a checkout's hook, Git
 // LFS). A run answers what happened, each case its own: ran (its exit code and output), not there (`missing`), out of
-// time (`timeout`), or could not run (`failed`); the caller decides what each means.
+// time (`timeout`), or could not run (`failed`); the caller decides what each means. A machine that stopped answering (an
+// SSH connection that broke) is none of these: nobody knows what the command did there, so `MachineLost` is thrown and
+// ends the whole sequence.
 
 import { type Context, withCancel } from "@earendil-works/p4/v1";
 import type { ExecutionEnv } from "@earendil-works/p4/v1/server";
@@ -39,6 +41,9 @@ const QUIET_ENV: Record<string, string> = {
 	NO_COLOR: "1",
 };
 
+/** The machine stopped answering in a command: whether and how far it ran is unknown. */
+export class MachineLost extends Error {}
+
 /** What a command did (see the file's head). */
 export type Ran =
 	| { readonly kind: "ran"; readonly exitCode: number; readonly stdout: string; readonly stderr: string }
@@ -46,7 +51,10 @@ export type Ran =
 	| { readonly kind: "timeout" }
 	| { readonly kind: "failed"; readonly detail: string };
 
-/** Runs `argv` in `cwd` on `env` within `timeout` ms (see the file's head). Rejects only when `context` aborts. */
+/**
+ * Runs `argv` in `cwd` on `env` within `timeout` ms (see the file's head). Rejects when `context` aborts, and with
+ * `MachineLost`.
+ */
 export async function run(
 	env: ExecutionEnv,
 	argv: readonly string[],
@@ -62,7 +70,8 @@ export async function run(
 		argv,
 		{
 			cwd,
-			timeout,
+			// An environment takes seconds.
+			timeout: timeout / 1000,
 			env: QUIET_ENV,
 			onOutput: (chunk, _context, info) => {
 				if (info.stream === "stderr") {
@@ -84,7 +93,17 @@ export async function run(
 	if (tooLong) return { kind: "failed", detail: `${argv[0]} printed more than 1 MiB` };
 	if (result.error.code === "spawn_error") return { kind: "missing" };
 	if (result.error.code === "timeout") return { kind: "timeout" };
+	if (result.error.code === "unknown") throw new MachineLost(result.error.message);
 	return { kind: "failed", detail: result.error.message };
+}
+
+/** Whether `path` is there on `env`, or why that can't be told. Rejects with `MachineLost`. */
+export async function onDisk(env: ExecutionEnv, path: string, context: Context): Promise<boolean | string> {
+	const found = await env.exists(path, context);
+	if (found.ok) return found.value;
+	context.abortSignal?.throwIfAborted();
+	if (found.error.code === "unknown") throw new MachineLost(found.error.message);
+	return found.error.message;
 }
 
 /** The first line of `text` that says something, trimmed, at most 300 characters. */

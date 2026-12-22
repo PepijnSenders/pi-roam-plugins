@@ -11,6 +11,7 @@ import { BACKGROUND_CONTEXT as context, isChordError } from "@earendil-works/p4/
 import type { ExecutionEnv } from "@earendil-works/p4/v1/server";
 import { NodeExecutionEnv } from "@earendil-works/p4/v1/worker";
 import type { Worktree, WorktreeId } from "../contract.ts";
+import { MachineLost, run } from "../git-run.ts";
 import { Jobs } from "../jobs.ts";
 import { namedRef } from "../names.ts";
 import { diskState, type Ledger, type Making, makeNew, makeOnBranch, removeWorktree } from "../worktree-git.ts";
@@ -63,6 +64,21 @@ async function made(folder = at.shop, slug = "7a8b9c0d") {
 	const answer = await makeNew(env, folder, slug, ledger, context);
 	assert.equal(answer.kind, "made", JSON.stringify(answer));
 	return answer as Extract<typeof answer, { kind: "made" }>;
+}
+
+/** The environment, its connection broken after `git <command>` or `git worktree <command>` ran: that and all later calls. */
+function lostAfter(command: string): ExecutionEnv {
+	const lost = { ok: false, error: { code: "unknown", message: "connection lost" } };
+	let gone = false;
+	return {
+		exec: async (...args: Parameters<ExecutionEnv["exec"]>) => {
+			if (gone) return lost;
+			const ran = await env.exec(...args);
+			gone = args[0].slice(1, 3).includes(command);
+			return gone ? lost : ran;
+		},
+		exists: async (...args: Parameters<ExecutionEnv["exists"]>) => (gone ? lost : env.exists(...args)),
+	} as unknown as ExecutionEnv;
 }
 
 /** The reason and detail `answer` was refused with. */
@@ -175,6 +191,14 @@ describe("a new worktree refused", () => {
 	});
 });
 
+describe("a command", () => {
+	it("is stopped at its bound", async () => {
+		const began = Date.now();
+		assert.deepEqual(await run(env, ["sleep", "20"], at.dir, 300, context), { kind: "timeout" });
+		assert.ok(Date.now() - began < 5_000);
+	});
+});
+
 describe("a make that does not end well", () => {
 	it("takes back the folder and the branch when git fails half-way", async () => {
 		const hook = join(at.shop, ".git", "hooks", "post-checkout");
@@ -196,6 +220,56 @@ describe("a make that does not end well", () => {
 		assert.deepEqual(worktrees(), [at.shop, join(at.dir, "shop.worktrees", "b")]);
 		assert.equal(git(at.shop, "branch", "--list", "pi/a"), "");
 		assert.equal(ledger.rows.size, 1);
+	});
+
+	it("is taken back by the next make when the machine was lost in it", async () => {
+		await assert.rejects(makeNew(lostAfter("add"), at.shop, "a", ledger, context), MachineLost);
+		assert.equal(worktrees().length, 2, "git made it, nobody heard");
+		await made(at.shop, "b");
+		assert.deepEqual(worktrees(), [at.shop, join(at.dir, "shop.worktrees", "b")]);
+		assert.equal(git(at.shop, "branch", "--list", "pi/a"), "");
+		assert.equal(ledger.rows.size, 1);
+	});
+
+	it("is made again under the same name after the machine was lost", async () => {
+		await assert.rejects(makeNew(lostAfter("add"), at.shop, "a", ledger, context), MachineLost);
+		await made(at.shop, "a");
+		assert.deepEqual(worktrees(), [at.shop, join(at.dir, "shop.worktrees", "a")]);
+		assert.equal(ledger.rows.size, 1);
+	});
+
+	it("is no local base's when the machine was lost in the fetch", async () => {
+		await assert.rejects(makeNew(lostAfter("fetch"), at.shop, "a", ledger, context), MachineLost);
+		assert.deepEqual([worktrees(), ledger.rows.size], [[at.shop], 0]);
+	});
+
+	it("is taken back with its files when git was killed in the checkout", async () => {
+		const { worktree } = await made(at.shop, "a");
+		// As git leaves it: still locked, a part of the files there, the index not written.
+		ledger.rows.get(worktree.worktree)!.ready = false;
+		await writeFile(join(at.shop, ".git", "worktrees", "a", "locked"), "initializing");
+		await rm(join(at.shop, ".git", "worktrees", "a", "index"));
+		await rm(join(worktree.path, "readme"));
+		await made(at.shop, "b");
+		assert.deepEqual(worktrees(), [at.shop, join(at.dir, "shop.worktrees", "b")]);
+		assert.ok(!existsSync(worktree.path));
+	});
+
+	it("keeps and lists one that someone has worked in since", async () => {
+		const { worktree } = await made(at.shop, "a");
+		ledger.rows.get(worktree.worktree)!.ready = false;
+		await writeFile(join(worktree.path, "draft"), "draft");
+		await made(at.shop, "b");
+		assert.ok(existsSync(join(worktree.path, "draft")));
+		assert.equal(ledger.rows.get(worktree.worktree)?.ready, true);
+	});
+
+	it("keeps the branch of one that someone committed on since", async () => {
+		const { worktree } = await made(at.shop, "a");
+		ledger.rows.get(worktree.worktree)!.ready = false;
+		const work = await commit(worktree.path, "work");
+		await made(at.shop, "b");
+		assert.equal(git(at.shop, "rev-parse", "pi/a"), work);
 	});
 
 	it("never takes back commits on a branch someone else made meanwhile", async () => {

@@ -25,7 +25,7 @@ import { MachineConnections } from "@earendil-works/p4/v1/server/environments";
 import { placeReachNow } from "@earendil-works/p4/v1/server/files";
 import { PlaceKind, type WorktreeId } from "./contract.ts";
 import type { Jobs } from "./jobs.ts";
-import { type Reaching, reachedFor } from "./machine.ts";
+import { answering, type Reaching, reachedFor } from "./machine.ts";
 import { messages } from "./messages.ts";
 import { below } from "./names.ts";
 import { worktreesPlugin } from "./plugin.ts";
@@ -77,7 +77,7 @@ export function servePlace(host: FacetHost<P4Principal>, jobs: Jobs): void {
 					),
 				disk: async ({ worktree }, ctx) => {
 					const { row, env } = await tended(worktree, ctx);
-					return diskState(env, row, ctx);
+					return answering(diskState(env, row, ctx));
 				},
 				remove: async ({ worktree }, ctx) => {
 					const { row, env } = await tended(worktree, ctx);
@@ -105,11 +105,11 @@ export function servePlace(host: FacetHost<P4Principal>, jobs: Jobs): void {
 						}, BACKGROUND_CONTEXT);
 						return removed;
 					});
-					return awaitWithContext(work, ctx);
+					return awaitWithContext(answering(work), ctx);
 				},
 				forget: async ({ worktree }, ctx) => {
 					const { row, env } = await tended(worktree, ctx);
-					const state = await diskState(env, row, ctx);
+					const state = await answering(diskState(env, row, ctx));
 					if (state.kind !== "gone")
 						throw invalid("args", `worktrees: ${row.path} is still there`, {
 							message: messages.message("forgetThere", row.path),
