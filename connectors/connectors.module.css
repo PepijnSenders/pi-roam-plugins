@@ -1,0 +1,18 @@
+/* What an agent wants to send, whole: each argument's name over its text, line breaks kept, long words broken. */
+
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+}
+
+.name {
+	font-weight: 600;
+}
+
+.value {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}

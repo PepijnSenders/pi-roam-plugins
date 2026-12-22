@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "atlas.connectors",
+	"version": "0.1.0",
+	"title": "Slack and Gmail",
+	"description": "Slack's and Google's own MCP servers for the agents, signed in with the owner's own Slack app and Google client: read only by default, and anything that sends or changes waits for a person's yes.",
+	"icon": "forum",
+	"requires": ["pi.auth", "pi.harness", "pi.mcp", "pi.secrets"]
+}
